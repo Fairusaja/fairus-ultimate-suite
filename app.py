@@ -2,9 +2,13 @@ import streamlit as st
 import math
 import random
 import statistics
+import time
+import streamlit.components.v1 as components
 from datetime import datetime, date, timedelta
 
 import tools_extra as tx
+import storage as db
+import upgrade_pages as up
 from fx import (
     inject_fx, page_title, section_title, render_hero, render_marquee,
     render_tools, render_footer, set_descriptions,
@@ -25,7 +29,9 @@ st.set_page_config(
 # ---------- STYLE & ANIMASI (lihat fx.py) ----------
 inject_fx()
 
-# ---------- SESSION STATE ----------
+# ---------- SESSION STATE & SQLITE ----------
+db.init_db()
+saved_state = db.load_state()
 defaults = {
     "points": 0,
     "quiz_done": 0,
@@ -37,16 +43,26 @@ defaults = {
     "quiz_score": 0,
     "quiz_active": False,
     "quiz_answered": False,
+    "quiz_question_started": 0.0, "quiz_time_limit": 30,
+    "quiz_combo": 0, "quiz_best_combo": 0,
+    "favorites": [], "recent": [], "flashcards": [], "achievements": [],
+    "settings": {"theme": "Terang", "sound": "Soft", "volume": 35},
+    "daily_streak": 0, "last_study_date": "", "quiz_best": 0,
+    "chat_history": [],
 }
 for key, value in defaults.items():
     if key not in st.session_state:
-        st.session_state[key] = value
+        st.session_state[key] = saved_state.get(key, value)
+
+def persist_state():
+    db.save_state({key: st.session_state.get(key, defaults[key]) for key in defaults})
 
 def log_activity(message):
     st.session_state.history.insert(
         0, f"{datetime.now().strftime('%d-%m-%Y %H:%M')} — {message}"
     )
     st.session_state.history = st.session_state.history[:100]
+    persist_state()
 
 def show_result(label, value):
     st.metric(label, value)
@@ -113,6 +129,13 @@ TOOLS = [
     ("📅 Tanggal & Waktu", "Jam, tanggal, dan selisih hari.", "Utilitas"),
     ("📜 Riwayat", "Catatan perhitungan selama sesi.", "Lainnya"),
     ("👤 Tentang", "Info aplikasi dan pembuatnya.", "Lainnya"),
+    ("🤖 FAIRUS AI", "Asisten belajar lokal tanpa API key.", "Belajar"),
+    ("🗂️ Flashcards", "Buat dan pelajari kartu hafalan sendiri.", "Belajar"),
+    ("🏆 Achievement Center", "Badge, pencapaian, dan streak belajar.", "Belajar"),
+    ("📊 Analytics", "Pantau poin dan aktivitas aplikasi.", "Lainnya"),
+    ("💳 Cicilan & Bunga", "Simulasi cicilan dan grafik bunga majemuk.", "Keuangan"),
+    ("⚙️ Pengaturan", "Tema, paket suara, dan volume preferensi.", "Lainnya"),
+    ("💾 Backup Center", "Ekspor dan pulihkan data aplikasi.", "Lainnya"),
 ]
 CATEGORIES = ["Semua", "Matematika", "Keuangan", "Belajar", "Utilitas", "Lainnya"]
 set_descriptions({name.split(" ", 1)[0]: desc for name, desc, _ in TOOLS})
@@ -120,6 +143,29 @@ set_descriptions({name.split(" ", 1)[0]: desc for name, desc, _ in TOOLS})
 if "page" not in st.session_state:
     st.session_state.page = HOME
 page = st.session_state.page
+
+# Streak bertambah maksimal sekali per hari saat pengguna membuka tool.
+if page != HOME:
+    today = date.today().isoformat()
+    previous = st.session_state.get("last_study_date", "")
+    if previous != today:
+        yesterday = (date.today() - timedelta(days=1)).isoformat()
+        st.session_state.daily_streak = (int(st.session_state.get("daily_streak", 0)) + 1) if previous == yesterday else 1
+        st.session_state.last_study_date = today
+
+# Lapisan tema tambahan; stylesheet asli fx.py tetap dipertahankan.
+_theme = st.session_state.get("settings", {}).get("theme", "Terang")
+if _theme == "Gelap":
+    st.markdown("<style>.stApp{background:#101827!important;color:#edf2ff!important}.stApp [data-testid=stMarkdownContainer] :is(p,li,strong,h1,h2,h3),.stApp label{color:#edf2ff!important}.stApp [data-testid=stMetric],.stApp [data-testid=stExpander]{background:#1b2940!important;color:#edf2ff!important}.stApp [data-testid=stMetricValue]{color:#fff!important}</style>",unsafe_allow_html=True)
+elif _theme == "Blueprint":
+    st.markdown("<style>.stApp{background-color:#102b52!important;background-image:linear-gradient(#ffffff18 1px,transparent 1px),linear-gradient(90deg,#ffffff18 1px,transparent 1px)!important;background-size:24px 24px!important}.stApp [data-testid=stMarkdownContainer] :is(p,li,strong,h1,h2,h3),.stApp label{color:#f2f7ff!important}</style>",unsafe_allow_html=True)
+elif _theme == "Dotted":
+    st.markdown("<style>.stApp{background-image:radial-gradient(#2447f533 1.2px,transparent 1.2px)!important;background-size:18px 18px!important}</style>",unsafe_allow_html=True)
+
+if page != HOME and st.session_state.get("_last_recent_page") != page:
+    recent = st.session_state.get("recent", [])
+    st.session_state.recent = ([page] + [x for x in recent if x != page])[:8]
+    st.session_state._last_recent_page = page
 
 # ---------- DASHBOARD ----------
 if page == HOME:
@@ -134,6 +180,31 @@ if page == HOME:
     c1.metric("⭐ Total Poin", st.session_state.points)
     c2.metric("🧠 Kuis Diselesaikan", st.session_state.quiz_done)
     c3.metric("📚 Aktivitas Tercatat", len(st.session_state.history))
+
+    with st.expander("⭐ Favorit & 🕘 Terakhir digunakan", expanded=True):
+        favorites = st.session_state.get("favorites", [])
+        recent = st.session_state.get("recent", [])
+        if favorites:
+            st.caption("Favorit")
+            fav_cols = st.columns(min(3, len(favorites)))
+            for i, item in enumerate(favorites):
+                with fav_cols[i % len(fav_cols)]:
+                    if st.button(item, key=f"fav_open_{i}", use_container_width=True):
+                        st.session_state.page = item; persist_state(); st.rerun()
+        else:
+            st.caption("Belum ada favorit. Tambahkan melalui pilihan di bawah.")
+        if recent: st.caption("Terakhir digunakan: " + " · ".join(recent[:5]))
+        tool_names = [x[0] for x in TOOLS]
+        selected_fav = st.selectbox("Kelola favorit", tool_names, key="favorite_picker")
+        f1, f2 = st.columns(2)
+        with f1:
+            if st.button("☆ Tambah favorit", use_container_width=True):
+                if selected_fav not in favorites: favorites.append(selected_fav)
+                st.session_state.favorites = favorites[:12]; persist_state(); st.rerun()
+        with f2:
+            if st.button("Hapus dari favorit", use_container_width=True):
+                st.session_state.favorites = [x for x in favorites if x != selected_fav]
+                persist_state(); st.rerun()
 
     section_title("Pilih tool")
     query = st.text_input(
@@ -531,6 +602,8 @@ elif page == "🧠 Kuis & Poin":
             st.session_state.quiz_score = 0
             st.session_state.quiz_active = True
             st.session_state.quiz_answered = False
+            st.session_state.quiz_question_started = time.time()
+            st.session_state.quiz_combo = 0
             st.rerun()
     else:
         idx = st.session_state.quiz_index
@@ -540,23 +613,39 @@ elif page == "🧠 Kuis & Poin":
             st.progress(idx/len(questions))
             st.subheader(f"Pertanyaan {idx+1} dari {len(questions)}")
             st.write(question)
+            # Countdown visual di browser; server tetap memvalidasi batas waktu saat jawaban dikirim.
+            started = float(st.session_state.get("quiz_question_started", 0) or time.time())
+            remaining = max(0, int(st.session_state.quiz_time_limit - (time.time() - started)))
+            components.html(f"""<div style='font:700 16px system-ui;padding:8px 12px;border-radius:12px;background:#e8edff;color:#15234b'>⏱️ Sisa waktu: <span id='fairus-count'>{remaining}</span> detik</div><script>(function(){{var n={remaining},e=document.getElementById('fairus-count');var t=setInterval(function(){{n=Math.max(0,n-1);if(e)e.textContent=n;if(n<=0)clearInterval(t);}},1000);}})();</script>""",height=48)
+            st.caption(f"Combo jawaban benar: {st.session_state.quiz_combo} · Bonus combo maksimal +10 poin")
             choice = st.radio("Pilih jawaban", options, index=None, key=f"quiz_choice_{idx}")
             if st.button("Periksa jawaban", disabled=(choice is None), key=f"check_{idx}"):
-                if options.index(choice) == correct:
-                    st.session_state.quiz_score += 10
-                    st.session_state.points += 10
-                    st.success("Benar! +10 poin.")
+                elapsed = time.time() - float(st.session_state.get("quiz_question_started", time.time()))
+                if elapsed > st.session_state.quiz_time_limit:
+                    st.session_state.quiz_combo = 0
+                    st.error(f"Waktu habis! Jawaban yang benar: {options[correct]}")
+                elif options.index(choice) == correct:
+                    st.session_state.quiz_combo += 1
+                    st.session_state.quiz_best_combo = max(st.session_state.quiz_best_combo, st.session_state.quiz_combo)
+                    bonus = min(10, max(0, (st.session_state.quiz_combo - 1) * 2))
+                    earned = 10 + bonus
+                    st.session_state.quiz_score += earned
+                    st.session_state.points += earned
+                    st.success(f"Benar! +{earned} poin (bonus combo +{bonus}).")
                 else:
+                    st.session_state.quiz_combo = 0
                     st.error(f"Belum tepat. Jawaban: {options[correct]}")
                 st.session_state.quiz_answered = True
+                persist_state()
             if st.session_state.quiz_answered:
                 if st.button("Pertanyaan berikutnya", key=f"next_{idx}"):
                     st.session_state.quiz_index += 1
                     st.session_state.quiz_answered = False
+                    st.session_state.quiz_question_started = time.time()
                     st.rerun()
         else:
             st.balloons()
-            st.success(f"Kuis selesai! Skor kamu: {st.session_state.quiz_score}/200")
+            st.success(f"Kuis selesai! Skor kamu: {st.session_state.quiz_score} poin")
             st.session_state.quiz_done += 1
             log_activity(f"Menyelesaikan kuis dengan skor {st.session_state.quiz_score}/200")
             st.session_state.quiz_active = False
@@ -585,6 +674,7 @@ elif page == "📝 Produktivitas":
         task = st.text_input("Tulis tugas baru", placeholder="Contoh: Belajar matematika")
         if st.button("Tambah tugas") and task.strip():
             st.session_state.tasks.append({"text": task.strip(), "done": False})
+            persist_state()
             st.rerun()
         for i, item in enumerate(st.session_state.tasks):
             col1, col2 = st.columns([5,1])
@@ -595,8 +685,9 @@ elif page == "📝 Produktivitas":
             with col2:
                 if st.button("Hapus", key=f"delete_task_{i}"):
                     st.session_state.tasks.pop(i)
+                    persist_state()
                     st.rerun()
-        st.caption("Daftar tugas tersimpan selama sesi aplikasi aktif.")
+        st.caption("Daftar tugas disimpan dalam database lokal SQLite.")
     with tab2:
         note = st.text_area("Tulis catatan", placeholder="Ide, rumus, atau pengingat...")
         if st.button("Simpan catatan") and note.strip():
@@ -632,14 +723,31 @@ elif page == "📜 Riwayat":
             st.write("•", item)
     if st.button("Hapus riwayat"):
         st.session_state.history = []
+        persist_state()
         st.rerun()
+
+# ---------- NEW LEARNING / DATA PAGES ----------
+elif page == "🤖 FAIRUS AI":
+    up.page_chatbot()
+elif page == "🗂️ Flashcards":
+    up.page_flashcards()
+elif page == "🏆 Achievement Center":
+    up.page_achievements()
+elif page == "📊 Analytics":
+    up.page_analytics()
+elif page == "💳 Cicilan & Bunga":
+    up.page_finance_plus()
+elif page == "⚙️ Pengaturan":
+    up.page_settings()
+elif page == "💾 Backup Center":
+    up.page_backup()
 
 # ---------- ABOUT ----------
 elif page == "👤 Tentang":
     page_title("👤 Tentang Aplikasi")
     st.markdown("""
     ## ⚡ FAIRUS ULTIMATE SUITE
-    **Versi:** 3.0  
+    **Versi:** 4.0  
     **Pembuat:** Fairus  
     **Teknologi:** Python + Streamlit  
     **Tujuan:** Alat bantu belajar, perhitungan, dan produktivitas.
@@ -675,3 +783,7 @@ elif page == "🔤 Alat Teks":
     tx.page_teks()
 elif page == "🍅 Timer Fokus":
     tx.page_fokus()
+
+
+# Simpan state setiap render agar perubahan lama ikut tersimpan.
+persist_state()
