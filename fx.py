@@ -713,5 +713,5 @@ def render_tools(items):
 
 
 def render_footer():
-    st.markdown('<div class="fx-foot">Dibuat oleh <b>Fairus</b> · Versi 3.0 · Python + Streamlit</div>',
+    st.markdown('<div class="fx-foot">Dibuat oleh <b>Fairus</b> · Versi 4.0 · Python + Streamlit</div>',
                 unsafe_allow_html=True)
