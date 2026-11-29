@@ -33,6 +33,10 @@ FX_CSS = r"""
 .stApp [data-testid="stMarkdownContainer"] :is(p,li,strong,h1,h2,h3,h4),
 .stApp [data-testid="stWidgetLabel"] p,.stApp [data-testid="stMetricLabel"] *{color:var(--ink)}
 .stApp [data-testid="stCaptionContainer"],.stApp [data-testid="stCaptionContainer"] *{color:var(--muted)}
+.stApp :is(p,li,label,button,input,textarea,summary,td,th),.stApp [data-testid="stMarkdownContainer"]{font-family:'Instrument Sans',system-ui,sans-serif!important}
+
+/* ---------- toolbar atas dibersihkan (menu titik tiga tetap ada) ---------- */
+.stApp [data-testid="stToolbarActions"],.stApp [data-testid="stAppDeployButton"],.stApp .stDeployButton{display:none!important}
 
 /* ---------- Lenis ---------- */
 .lenis.lenis-smooth,.stApp [data-testid="stMain"]{scroll-behavior:auto!important}
@@ -89,18 +93,23 @@ FX_CSS = r"""
 
 /* ---------- sidebar & navigasi ---------- */
 .stApp section[data-testid="stSidebar"]{background:#fff;border-right:2px solid var(--ink)}
-.stApp section[data-testid="stSidebar"] div[role="radiogroup"]{gap:.2rem}
-.stApp section[data-testid="stSidebar"] div[role="radiogroup"]>label{width:100%;padding:.5rem .75rem;border-radius:12px;border:2px solid transparent;transition:background .2s,transform .2s,border-color .2s}
-.stApp section[data-testid="stSidebar"] div[role="radiogroup"]>label>div:first-child{display:none}
-.stApp section[data-testid="stSidebar"] div[role="radiogroup"]>label:hover{background:var(--mark);transform:translateX(4px)}
-.stApp section[data-testid="stSidebar"] div[role="radiogroup"]>label:has(input:checked){background:var(--ink);border-color:var(--ink)}
-.stApp section[data-testid="stSidebar"] div[role="radiogroup"]>label:has(input:checked) *{color:#fff!important}
+.stApp section[data-testid="stSidebar"] [data-testid="stButton"],.stApp section[data-testid="stSidebar"] .stButton{width:100%}
+.stApp section[data-testid="stSidebar"] .stButton>button{
+  width:100%;justify-content:flex-start;text-align:left;padding:.55rem .85rem;border-radius:14px;
+  background:transparent;border:2px solid transparent;box-shadow:none;transform:none;font-weight:600;
+  transition:background .2s,border-color .2s,box-shadow .2s;
+}
+.stApp section[data-testid="stSidebar"] .stButton>button p{margin:0;font-size:1.02rem;text-align:left}
+.stApp section[data-testid="stSidebar"] .stButton>button:hover{background:var(--mark);border-color:var(--ink);box-shadow:3px 3px 0 var(--ink);transform:none}
+.stApp section[data-testid="stSidebar"] .stButton>button:active{box-shadow:none;transform:none}
+.stApp section[data-testid="stSidebar"] .stButton>button[data-testid="stBaseButton-primary"]{background:var(--ink);border-color:var(--ink);box-shadow:4px 4px 0 var(--cobalt)}
 
 /* ---------- tombol, input, tab ---------- */
 .stApp .stButton>button{border-radius:999px;font-weight:700;border:2px solid var(--ink);box-shadow:3px 3px 0 var(--ink);transition:transform .15s,box-shadow .15s}
 .stApp .stButton>button:hover{transform:translate(-1px,-1px);box-shadow:5px 5px 0 var(--ink);border-color:var(--ink)}
 .stApp .stButton>button:active{transform:translate(2px,2px);box-shadow:1px 1px 0 var(--ink)}
 .stApp .stButton>button[data-testid="stBaseButton-primary"]{background:var(--cobalt);color:#fff}
+.stApp .stButton>button[data-testid="stBaseButton-primary"] :is(p,span){color:#fff}
 .stApp div[data-baseweb="input"],.stApp div[data-baseweb="textarea"],.stApp div[data-baseweb="select"]>div{border-radius:12px}
 .stApp button[data-baseweb="tab"]{font-weight:700}
 .stApp div[data-baseweb="tab-highlight"]{background:var(--cobalt);height:3px;border-radius:3px}
@@ -234,13 +243,49 @@ FX_JS = r"""
       return n;
     }
 
+    /* ---- GSAP + Motion: menu navigasi sidebar ---- */
+    function playNav() {
+      var btns = d.querySelectorAll('section[data-testid="stSidebar"] .stButton > button');
+      if (!btns.length) return;
+      gsap.killTweensOf(btns);
+      gsap.fromTo(btns, { x: -28, opacity: 0 },
+        { x: 0, opacity: 1, duration: 0.55, ease: 'power3.out', stagger: 0.05, delay: 0.08, clearProps: 'transform,opacity' });
+    }
+    function navFx() {
+      var btns = d.querySelectorAll('section[data-testid="stSidebar"] .stButton > button:not([data-fxn])');
+      if (!btns.length) return 0;
+      btns.forEach(function (b) {
+        b.setAttribute('data-fxn', '1');
+        if (!M) return;
+        M.hover(b, function () {
+          M.animate(b, { x: 8 }, { type: 'spring', stiffness: 380, damping: 20 });
+          return function () { M.animate(b, { x: 0 }, { type: 'spring', stiffness: 300, damping: 24 }); };
+        });
+        if (M.press) {
+          M.press(b, function () {
+            M.animate(b, { scale: 0.96 }, { duration: 0.1 });
+            return function () { M.animate(b, { scale: 1 }, { type: 'spring', stiffness: 400, damping: 15 }); };
+          });
+        }
+      });
+      playNav();
+      var sb = d.querySelector('section[data-testid="stSidebar"]');
+      if (sb && !sb.__fxObs) {
+        sb.__fxObs = true;
+        new MutationObserver(function () {
+          if (sb.getAttribute('aria-expanded') === 'true') playNav();
+        }).observe(sb, { attributes: true, attributeFilter: ['aria-expanded'] });
+      }
+      return btns.length;
+    }
+
     /* ---- pindai ulang setiap Streamlit menggambar elemen baru ---- */
     var refreshTimer = 0;
     function scan() {
       ScrollTrigger.getAll().forEach(function (t) {
         if (t.trigger && !t.trigger.isConnected) t.kill();
       });
-      var fresh = revealTitles() + heroParallax() + revealCards();
+      var fresh = revealTitles() + heroParallax() + revealCards() + navFx();
       if (fresh) {
         clearTimeout(refreshTimer);
         refreshTimer = setTimeout(function () {
