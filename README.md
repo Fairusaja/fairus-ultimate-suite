@@ -12,14 +12,17 @@ Backup dan pemulihan JSON.
 Tema Terang, Gelap, Blueprint, dan Dotted.
 
 Menjalankan
+
 Gunakan Python 3.10 atau lebih baru.
 pip install -r requirements.txt
 streamlit run app.py
 
 Deploy
+
 Upload seluruh isi folder ke GitHub, lalu pilih app.py sebagai Main file path di Streamlit Community Cloud.
 
 Struktur
+
 app.py: dashboard dan halaman utama.
 fx.py: stylesheet dan animasi asli (dipertahankan).
 tools_extra.py: tool tambahan asli (dipertahankan).
