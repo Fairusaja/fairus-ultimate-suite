@@ -4,6 +4,8 @@ import random
 import statistics
 from datetime import datetime, date, timedelta
 
+from fx import inject_fx, page_title, section_title, render_hero, render_cards
+
 # ==========================================================
 # FAIRUS ULTIMATE SUITE
 # Created by Fairus | Educational multifunction toolkit
@@ -16,25 +18,8 @@ st.set_page_config(
     initial_sidebar_state="expanded"
 )
 
-# ---------- STYLE ----------
-st.markdown("""
-<style>
-    .main {background: linear-gradient(180deg, #f7f9ff 0%, #ffffff 55%);}
-    .block-container {padding-top: 1.5rem; padding-bottom: 2rem;}
-    .hero {
-        padding: 1.5rem 1.7rem; border-radius: 22px;
-        background: linear-gradient(120deg, #101d35, #1d4e89);
-        color: white; margin-bottom: 1rem;
-    }
-    .hero h1 {font-size: clamp(2rem, 5vw, 3.2rem); margin: 0;}
-    .hero p {color: #dbeafe; margin-bottom: 0;}
-    div[data-testid="stMetric"] {
-        background: white; border: 1px solid #e5eaf3;
-        padding: 12px; border-radius: 14px;
-    }
-    .small-note {color: #64748b; font-size: .85rem;}
-</style>
-""", unsafe_allow_html=True)
+# ---------- STYLE & ANIMASI (lihat fx.py) ----------
+inject_fx()
 
 # ---------- SESSION STATE ----------
 defaults = {
@@ -124,19 +109,14 @@ with st.sidebar:
 
 # ---------- DASHBOARD ----------
 if page == "🏠 Dashboard":
-    st.markdown("""
-    <div class="hero">
-      <h1>FAIRUS ULTIMATE SUITE</h1>
-      <p>One platform. Many useful tools. Built by Fairus.</p>
-    </div>
-    """, unsafe_allow_html=True)
+    render_hero("FAIRUS ULTIMATE SUITE", "One platform. Many useful tools. Built by Fairus.")
 
     c1, c2, c3 = st.columns(3)
     c1.metric("⭐ Total Poin", st.session_state.points)
     c2.metric("🧠 Kuis Diselesaikan", st.session_state.quiz_done)
     c3.metric("📚 Aktivitas Tercatat", len(st.session_state.history))
 
-    st.subheader("Jelajahi tools")
+    section_title("Jelajahi tools")
     cards = [
         ("🧮 Matematika", "Operasi hitung, pangkat, akar, pecahan, persen."),
         ("📐 Geometri", "Luas, keliling, luas permukaan, dan volume."),
@@ -145,15 +125,18 @@ if page == "🏠 Dashboard":
         ("🌍 Konversi", "Mata uang, panjang, massa, suhu, dan lainnya."),
         ("🧠 Kuis", "20 pertanyaan dengan sistem poin dan level."),
     ]
-    cols = st.columns(3)
-    for i, (name, desc) in enumerate(cards):
-        with cols[i % 3]:
-            st.info(f"**{name}**\n\n{desc}")
+    render_cards(cards)
+    section_title("Cara pakai")
+    render_cards([
+        ("1 Pilih kategori", "Buka sidebar lalu pilih tools yang kamu butuhkan."),
+        ("2 Isi nilainya", "Masukkan angka atau data, lalu lihat hasilnya."),
+        ("3 Kumpulkan poin", "Jawab kuis dan naik level dari Beginner sampai Legend."),
+    ])
     st.caption("Pilih kategori pada sidebar untuk mulai menggunakan tools.")
 
 # ---------- MATHEMATICS ----------
 elif page == "🧮 Matematika":
-    st.title("🧮 Kalkulator Matematika")
+    page_title("🧮 Kalkulator Matematika")
     mode = st.selectbox("Pilih jenis perhitungan", [
         "Operasi dasar", "Pangkat dan akar", "Persentase",
         "FPB dan KPK", "Faktorial", "Pecahan sederhana"
@@ -230,7 +213,7 @@ elif page == "🧮 Matematika":
 
 # ---------- GEOMETRY 2D ----------
 elif page == "📐 Geometri 2D":
-    st.title("📐 Kalkulator Geometri 2D")
+    page_title("📐 Kalkulator Geometri 2D")
     shape = st.selectbox("Pilih bangun datar", [
         "Persegi", "Persegi panjang", "Segitiga",
         "Lingkaran", "Jajar genjang", "Trapesium",
@@ -279,7 +262,7 @@ elif page == "📐 Geometri 2D":
 
 # ---------- GEOMETRY 3D ----------
 elif page == "🧊 Geometri 3D":
-    st.title("🧊 Kalkulator Bangun Ruang")
+    page_title("🧊 Kalkulator Bangun Ruang")
     shape = st.selectbox("Pilih bangun ruang", [
         "Kubus", "Balok", "Tabung", "Kerucut", "Bola",
         "Prisma segitiga", "Limas segiempat"
@@ -319,7 +302,7 @@ elif page == "🧊 Geometri 3D":
 
 # ---------- ALGEBRA & STATISTICS ----------
 elif page == "📊 Aljabar & Statistik":
-    st.title("📊 Aljabar dan Statistik")
+    page_title("📊 Aljabar dan Statistik")
     tab1, tab2 = st.tabs(["Persamaan Kuadrat", "Statistik Data"])
     with tab1:
         st.write("Bentuk persamaan: **ax² + bx + c = 0**")
@@ -359,7 +342,7 @@ elif page == "📊 Aljabar & Statistik":
 
 # ---------- TRIGONOMETRY ----------
 elif page == "📈 Trigonometri":
-    st.title("📈 Trigonometri")
+    page_title("📈 Trigonometri")
     mode = st.radio("Pilih fitur", ["Sin, Cos, Tan", "Teorema Pythagoras"], horizontal=True)
     if mode == "Sin, Cos, Tan":
         angle = st.number_input("Sudut (derajat)", value=30.0)
@@ -377,7 +360,7 @@ elif page == "📈 Trigonometri":
 
 # ---------- FINANCE ----------
 elif page == "💰 Keuangan":
-    st.title("💰 Kalkulator Keuangan")
+    page_title("💰 Kalkulator Keuangan")
     st.warning("Gunakan untuk simulasi dan pembelajaran. Hasil bukan nasihat keuangan.")
     mode = st.selectbox("Pilih kalkulator", [
         "Diskon", "Pajak", "Bunga sederhana", "Bunga majemuk",
@@ -440,7 +423,7 @@ elif page == "💰 Keuangan":
 
 # ---------- CURRENCY ----------
 elif page == "🌍 Mata Uang":
-    st.title("🌍 Konverter Mata Uang")
+    page_title("🌍 Konverter Mata Uang")
     st.info("Kurs di bawah adalah angka contoh untuk latihan, bukan kurs real-time. Periksa kurs resmi sebelum transaksi.")
     # Approximate reference values: units per 1 USD. Editable in the app.
     rates = {
@@ -462,7 +445,7 @@ elif page == "🌍 Mata Uang":
 
 # ---------- UNIT CONVERTER ----------
 elif page == "📏 Konversi Satuan":
-    st.title("📏 Konversi Satuan")
+    page_title("📏 Konversi Satuan")
     category = st.selectbox("Kategori", ["Panjang", "Massa", "Suhu", "Waktu", "Volume", "Luas"])
     units = {
         "Panjang": {"mm":0.001, "cm":0.01, "m":1, "km":1000, "inch":0.0254, "feet":0.3048, "mile":1609.344},
@@ -501,7 +484,7 @@ elif page == "📏 Konversi Satuan":
 
 # ---------- NUMBER SYSTEM ----------
 elif page == "💻 Sistem Bilangan":
-    st.title("💻 Konverter Sistem Bilangan")
+    page_title("💻 Konverter Sistem Bilangan")
     mode = st.radio("Jenis input", ["Desimal", "Biner", "Oktal", "Heksadesimal"], horizontal=True)
     raw = st.text_input("Masukkan bilangan", "42")
     base_map = {"Desimal":10, "Biner":2, "Oktal":8, "Heksadesimal":16}
@@ -516,7 +499,7 @@ elif page == "💻 Sistem Bilangan":
 
 # ---------- QUIZ ----------
 elif page == "🧠 Kuis & Poin":
-    st.title("🧠 Knowledge Quiz")
+    page_title("🧠 Knowledge Quiz")
     st.write("20 pertanyaan acak. Jawaban benar mendapatkan 10 poin.")
     st.metric("Total poin terkumpul", st.session_state.points)
 
@@ -575,7 +558,7 @@ elif page == "🧠 Kuis & Poin":
 
 # ---------- PRODUCTIVITY ----------
 elif page == "📝 Produktivitas":
-    st.title("📝 Produktivitas")
+    page_title("📝 Produktivitas")
     tab1, tab2 = st.tabs(["Daftar Tugas", "Catatan"])
     with tab1:
         task = st.text_input("Tulis tugas baru", placeholder="Contoh: Belajar matematika")
@@ -607,7 +590,7 @@ elif page == "📝 Produktivitas":
 
 # ---------- DATE & TIME ----------
 elif page == "📅 Tanggal & Waktu":
-    st.title("📅 Tanggal & Waktu")
+    page_title("📅 Tanggal & Waktu")
     now = datetime.now()
     st.metric("Waktu saat ini", now.strftime("%H:%M:%S"))
     st.metric("Tanggal", now.strftime("%d-%m-%Y"))
@@ -620,7 +603,7 @@ elif page == "📅 Tanggal & Waktu":
 
 # ---------- HISTORY ----------
 elif page == "📜 Riwayat":
-    st.title("📜 Riwayat Aktivitas")
+    page_title("📜 Riwayat Aktivitas")
     if not st.session_state.history:
         st.info("Belum ada aktivitas tercatat.")
     else:
@@ -632,7 +615,7 @@ elif page == "📜 Riwayat":
 
 # ---------- ABOUT ----------
 elif page == "👤 Tentang":
-    st.title("👤 Tentang Aplikasi")
+    page_title("👤 Tentang Aplikasi")
     st.markdown("""
     ## ⚡ FAIRUS ULTIMATE SUITE
     **Versi:** 2.0  
