@@ -4,7 +4,11 @@ import random
 import statistics
 from datetime import datetime, date, timedelta
 
-from fx import inject_fx, page_title, section_title, render_hero, render_cards
+import tools_extra as tx
+from fx import (
+    inject_fx, page_title, section_title, render_hero, render_marquee,
+    render_tools, render_footer, set_descriptions,
+)
 
 # ==========================================================
 # FAIRUS ULTIMATE SUITE
@@ -15,7 +19,7 @@ st.set_page_config(
     page_title="FAIRUS ULTIMATE SUITE",
     page_icon="⚡",
     layout="wide",
-    initial_sidebar_state="expanded"
+    initial_sidebar_state="collapsed"
 )
 
 # ---------- STYLE & ANIMASI (lihat fx.py) ----------
@@ -79,73 +83,77 @@ QUIZ = [
     ("Hasil 2⁵ adalah ...", ["16", "24", "32", "64"], 2),
 ]
 
-# ---------- NAVIGASI ----------
-NAV_ITEMS = [
-    "🏠 Dashboard",
-    "🧮 Matematika",
-    "📐 Geometri 2D",
-    "🧊 Geometri 3D",
-    "📊 Aljabar & Statistik",
-    "📈 Trigonometri",
-    "💰 Keuangan",
-    "🌍 Mata Uang",
-    "📏 Konversi Satuan",
-    "💻 Sistem Bilangan",
-    "🧠 Kuis & Poin",
-    "📝 Produktivitas",
-    "📅 Tanggal & Waktu",
-    "📜 Riwayat",
-    "👤 Tentang",
+# ---------- DAFTAR TOOLS (dipakai kartu di Beranda) ----------
+HOME = "🏠 Dashboard"
+TOOLS = [
+    # (nama halaman, deskripsi singkat, kategori)
+    ("🧮 Matematika", "Operasi dasar, pangkat, persen, FPB/KPK, pecahan.", "Matematika"),
+    ("🔬 Kalkulator Ilmiah", "Ketik rumus bebas: sin, log, akar, faktorial.", "Matematika"),
+    ("🧩 Persamaan & Sistem", "Linear, polinomial, dan sistem 2–3 variabel.", "Matematika"),
+    ("🔢 Matriks", "Jumlah, kali, determinan, invers, transpos.", "Matematika"),
+    ("📉 Kalkulus & Grafik", "Turunan, integral, limit, dan grafik fungsi.", "Matematika"),
+    ("🎲 Peluang", "Permutasi, kombinasi, dan distribusi binomial.", "Matematika"),
+    ("🔍 Teori Bilangan", "Prima, faktor, Fibonacci, FPB dan KPK.", "Matematika"),
+    ("📐 Geometri 2D", "Luas dan keliling bangun datar.", "Matematika"),
+    ("🧊 Geometri 3D", "Volume dan luas permukaan bangun ruang.", "Matematika"),
+    ("📊 Aljabar & Statistik", "Persamaan kuadrat, mean, median, modus.", "Matematika"),
+    ("📈 Trigonometri", "Sin, cos, tan, dan teorema Pythagoras.", "Matematika"),
+    ("💰 Keuangan", "Diskon, pajak, tabungan, bunga, anggaran.", "Keuangan"),
+    ("🧾 Bagi Tagihan", "Patungan makan bareng, lengkap pajak dan servis.", "Keuangan"),
+    ("🌍 Mata Uang", "Konversi berbagai mata uang.", "Keuangan"),
+    ("🧠 Kuis & Poin", "20 soal, sistem poin, dan level.", "Belajar"),
+    ("🎓 Hitung IPK", "Hitung IPS dan IPK dari tabel nilai.", "Belajar"),
+    ("📏 Konversi Satuan", "Panjang, massa, suhu, dan lainnya.", "Utilitas"),
+    ("💻 Sistem Bilangan", "Biner, oktal, desimal, heksadesimal.", "Utilitas"),
+    ("🔐 Pembuat Password", "Password acak yang kuat dan aman.", "Utilitas"),
+    ("🎡 Pengacak", "Koin, dadu, undi nama, bagi tim, angka acak.", "Utilitas"),
+    ("🔤 Alat Teks", "Hitung kata, ubah huruf, rapikan baris.", "Utilitas"),
+    ("🍅 Timer Fokus", "Timer Pomodoro dengan cincin dan bunyi.", "Utilitas"),
+    ("📝 Produktivitas", "Daftar tugas dan catatan cepat.", "Utilitas"),
+    ("📅 Tanggal & Waktu", "Jam, tanggal, dan selisih hari.", "Utilitas"),
+    ("📜 Riwayat", "Catatan perhitungan selama sesi.", "Lainnya"),
+    ("👤 Tentang", "Info aplikasi dan pembuatnya.", "Lainnya"),
 ]
+CATEGORIES = ["Semua", "Matematika", "Keuangan", "Belajar", "Utilitas", "Lainnya"]
+set_descriptions({name.split(" ", 1)[0]: desc for name, desc, _ in TOOLS})
+
 if "page" not in st.session_state:
-    st.session_state.page = NAV_ITEMS[0]
-
-def go_to(name):
-    st.session_state.page = name
-
-# ---------- SIDEBAR ----------
-with st.sidebar:
-    st.title("⚡ FAIRUS SUITE")
-    st.caption("Multifunction learning toolkit")
-    for i, item in enumerate(NAV_ITEMS):
-        st.button(
-            item,
-            key=f"nav_{i}",
-            type="primary" if st.session_state.page == item else "secondary",
-            on_click=go_to,
-            args=(item,),
-        )
-    page = st.session_state.page
-    st.divider()
-    st.caption("Created by **Fairus**")
-    st.caption("Version 2.0 • Python + Streamlit")
+    st.session_state.page = HOME
+page = st.session_state.page
 
 # ---------- DASHBOARD ----------
-if page == "🏠 Dashboard":
-    render_hero("FAIRUS ULTIMATE SUITE", "One platform. Many useful tools. Built by Fairus.")
+if page == HOME:
+    render_hero(
+        "FAIRUS ULTIMATE SUITE",
+        "One platform. Many useful tools. Built by Fairus.",
+        ["menghitung", "belajar", "mengubah satuan", "fokus", "berlatih kuis"],
+    )
+    render_marquee([name for name, _, _ in TOOLS])
 
     c1, c2, c3 = st.columns(3)
     c1.metric("⭐ Total Poin", st.session_state.points)
     c2.metric("🧠 Kuis Diselesaikan", st.session_state.quiz_done)
     c3.metric("📚 Aktivitas Tercatat", len(st.session_state.history))
 
-    section_title("Jelajahi tools")
-    cards = [
-        ("🧮 Matematika", "Operasi hitung, pangkat, akar, pecahan, persen."),
-        ("📐 Geometri", "Luas, keliling, luas permukaan, dan volume."),
-        ("📊 Statistik", "Mean, median, modus, dan rentang data."),
-        ("💰 Keuangan", "Diskon, pajak, tabungan, bunga, dan anggaran."),
-        ("🌍 Konversi", "Mata uang, panjang, massa, suhu, dan lainnya."),
-        ("🧠 Kuis", "20 pertanyaan dengan sistem poin dan level."),
+    section_title("Pilih tool")
+    query = st.text_input(
+        "Cari tool", key="tool_q", label_visibility="collapsed",
+        placeholder="Cari tool: matriks, password, IPK, kuis...",
+    )
+    cat = "Semua"
+    if hasattr(st, "pills"):
+        cat = st.pills("Kategori", CATEGORIES, default="Semua", key="tool_cat",
+                       label_visibility="collapsed") or "Semua"
+    q = query.strip().lower()
+    shown = [
+        (i, name, desc) for i, (name, desc, c) in enumerate(TOOLS)
+        if (cat == "Semua" or c == cat) and (not q or q in f"{name} {desc}".lower())
     ]
-    render_cards(cards)
-    section_title("Cara pakai")
-    render_cards([
-        ("1 Pilih kategori", "Buka sidebar lalu pilih tools yang kamu butuhkan."),
-        ("2 Isi nilainya", "Masukkan angka atau data, lalu lihat hasilnya."),
-        ("3 Kumpulkan poin", "Jawab kuis dan naik level dari Beginner sampai Legend."),
-    ])
-    st.caption("Pilih kategori pada sidebar untuk mulai menggunakan tools.")
+    if shown:
+        render_tools(shown)
+    else:
+        st.info("Tidak ada tool yang cocok. Coba kata kunci lain.")
+    render_footer()
 
 # ---------- MATHEMATICS ----------
 elif page == "🧮 Matematika":
@@ -631,7 +639,7 @@ elif page == "👤 Tentang":
     page_title("👤 Tentang Aplikasi")
     st.markdown("""
     ## ⚡ FAIRUS ULTIMATE SUITE
-    **Versi:** 2.0  
+    **Versi:** 3.0  
     **Pembuat:** Fairus  
     **Teknologi:** Python + Streamlit  
     **Tujuan:** Alat bantu belajar, perhitungan, dan produktivitas.
@@ -641,3 +649,29 @@ elif page == "👤 Tentang":
     """)
     st.info("Privasi: aplikasi publik dapat dibuka orang lain. Jangan masukkan kata sandi, alamat, nomor identitas, atau informasi pribadi.")
     st.caption("© Fairus — Personal learning project")
+
+# ---------- TOOLS TAMBAHAN (lihat tools_extra.py) ----------
+elif page == "🔬 Kalkulator Ilmiah":
+    tx.page_ilmiah()
+elif page == "🧩 Persamaan & Sistem":
+    tx.page_persamaan()
+elif page == "🔢 Matriks":
+    tx.page_matriks()
+elif page == "📉 Kalkulus & Grafik":
+    tx.page_kalkulus()
+elif page == "🎲 Peluang":
+    tx.page_peluang()
+elif page == "🔍 Teori Bilangan":
+    tx.page_bilangan()
+elif page == "🎓 Hitung IPK":
+    tx.page_ipk()
+elif page == "🧾 Bagi Tagihan":
+    tx.page_tagihan()
+elif page == "🔐 Pembuat Password":
+    tx.page_password()
+elif page == "🎡 Pengacak":
+    tx.page_acak()
+elif page == "🔤 Alat Teks":
+    tx.page_teks()
+elif page == "🍅 Timer Fokus":
+    tx.page_fokus()
