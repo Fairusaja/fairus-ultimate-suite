@@ -10,10 +10,12 @@ Flashcards, Achievement Center, Analytics.
 Simulasi cicilan tetap, grafik bunga majemuk, ekspor CSV.
 Backup dan pemulihan JSON.
 Tema Terang, Gelap, Blueprint, dan Dotted.
+
 Menjalankan
 Gunakan Python 3.10 atau lebih baru.
 pip install -r requirements.txt
 streamlit run app.py
+
 Deploy
 Upload seluruh isi folder ke GitHub, lalu pilih app.py sebagai Main file path di Streamlit Community Cloud.
 
